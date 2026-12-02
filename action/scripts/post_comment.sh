@@ -16,7 +16,11 @@ COMMENT_ID="$(gh api "repos/$REPO/issues/$NUMBER/comments" \
 
 if [ -n "$COMMENT_ID" ]; then
   log "found existing comment $COMMENT_ID; patching in place"
-  if gh api -X PATCH "repos/$REPO/issues/$NUMBER/comments/$COMMENT_ID" \
+  # NOTE: the update-issue-comment endpoint has NO issue-number segment:
+  # PATCH /repos/{owner}/{repo}/issues/comments/{comment_id}
+  # (observed 2026-12-02: 'issues/<n>/comments/<id>' returns 404 even though
+  # POST to 'issues/<n>/comments' succeeds — runs #15/#16 all fell back.)
+  if gh api -X PATCH "repos/$REPO/issues/comments/$COMMENT_ID" \
       -F body="@$REPORT" >/dev/null 2>/tmp/aa_patch_err; then
     log "updated existing comment $COMMENT_ID"
   else
