@@ -15,7 +15,6 @@ RUN_ID="$(head -c 8 /proc/sys/kernel/random/uuid)"
 changed_tests=()  # populated below
 
 log() { echo "[agent-acceptance] $*"; }
-AA="PYTHONPATH=$AA_PKG_SRC python -m agent_acceptance.cli"
 
 # Fail fast with a clear message if the package is not importable at the pinned ref.
 PYTHONPATH="$AA_PKG_SRC" python -c "import agent_acceptance" 2>/dev/null \
@@ -111,9 +110,14 @@ if [ "${#changed_src[@]}" -gt 0 ]; then
 fi
 
 # ---------------------------------------------------------------- assess & publish
-$AA evaluate "$OUT" --base-sha "$AA_BASE_SHA" --head-sha "$AA_HEAD_SHA" \
+# NOTE: do not invoke the CLI via the unquoted $AA variable — bash does not
+# treat expanded `VAR=value` words as assignment prefixes, so `$AA ...` would
+# attempt to execute the literal path "PYTHONPATH=..." (exit 127, observed in
+# the 2026-12-02 demo run #13). Invoke inline instead.
+PYTHONPATH="$AA_PKG_SRC" python -m agent_acceptance.cli evaluate "$OUT" \
+  --base-sha "$AA_BASE_SHA" --head-sha "$AA_HEAD_SHA" \
   --mutation-status "$MUT_STATUS"
-$AA report "$OUT"
+PYTHONPATH="$AA_PKG_SRC" python -m agent_acceptance.cli report "$OUT"
 
 bash "$(dirname "$0")/post_comment.sh" "$OUT/report.md" "$AA_PR_NUMBER" "$AA_REPO"
 
